@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Mobile Tracker Simulator (Live Demo)</title>
+    <style>
+        /* --- CSS Styling (Same as before, with a focus on 'live' elements) --- */
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding-top: 50px;
+            margin: 0;
+            min-height: 100vh;
+        }
+
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+
+        .disclaimer {
+            background-color: #ffe0b2;
+            color: #e65100;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 25px;
+            font-weight: bold;
+            font-size: 0.9em;
+            text-align: left;
+        }
+
+        input[type="tel"] {
+            width: calc(100% - 22px);
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 2px solid #ccc;
+            border-radius: 8px;
+            font-size: 1.1em;
+            box-sizing: border-box;
+            transition: border-color 0.3s;
+        }
+
+        input[type="tel"]:focus {
+            border-color: #007bff;
+            outline: none;
+        }
+
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: bold;
+            transition: background-color 0.3s, transform 0.1s;
+            width: 100%;
+        }
+
+        button:hover:not(:disabled) {
+            background-color: #0056b3;
+        }
+        
+        button:disabled {
+            background-color: #88a7c2;
+            cursor: not-allowed;
+        }
+
+        #results {
+            margin-top: 30px;
+            text-align: left;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+        }
+
+        .result-item {
+            padding: 10px 0;
+            border-bottom: 1px dashed #eee;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .result-item:last-child {
+            border-bottom: none;
+        }
+
+        .label {
+            font-weight: bold;
+            color: #555;
+            flex-shrink: 0;
+            margin-right: 10px;
+        }
+
+        .value {
+            color: #28a745;
+            font-weight: 600;
+            text-align: right;
+            flex-grow: 1;
+        }
+
+        /* Styling for the Moving status */
+        .moving-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+            animation: pulse 1s infinite;
+        }
+
+        .moving {
+            background-color: #ffc107; /* Yellow */
+            box-shadow: 0 0 5px #ffc107;
+        }
+
+        .stationary {
+            background-color: #dc3545; /* Red */
+            box-shadow: 0 0 5px #dc3545;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        #error-message {
+            color: #dc3545;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>📡 Dynamic Mobile Locator (Simulation)</h1>
+
+        <div class="disclaimer">
+            **IMPORTANT NOTICE:** This is a **DYNAMIC DEMO** simulating real-time updates. Real phone tracking is illegal. All data generated below (Location, Speed, Movement) is **MOCK DATA** and changes every 3 seconds to show movement.
+        </div>
+
+        <input type="tel" id="phoneNumber" placeholder="Enter phone number (e.g., 1234567890)" required>
+
+        <button id="trackButton" onclick="startTracking()">Start Live Tracking</button>
+
+        <div id="error-message"></div>
+
+        <div id="results" style="display: none;">
+            <h3>Live Tracking Details</h3>
+        </div>
+    </div>
+
+    <script>
+        // --- JAVASCRIPT LOGIC ---
+        let trackingInterval = null; // Variable to hold the interval timer
+        let currentPhoneNumber = '';
+        let initialLat = 34.0522; // Initial mock latitude (Los Angeles)
+        let initialLon = 118.2437; // Initial mock longitude
+
+        function generateMockMovement(lat, lon) {
+            // Function to simulate a small, random change in location
+            const isMoving = Math.random() > 0.3; // 70% chance of moving
+            let status = 'Stationary';
+            let speed = '0 km/h';
+            
+            if (isMoving) {
+                // Simulate movement by adding a small random offset
+                lat += (Math.random() - 0.5) * 0.0001;
+                lon += (Math.random() - 0.5) * 0.0001;
+                status = 'Moving';
+                speed = `${(Math.random() * 80).toFixed(1)} km/h`; // Speed up to 80 km/h
+            }
+            
+            // Format coordinates to 6 decimal places
+            const newLocation = `${lat.toFixed(6)}° N, ${lon.toFixed(6)}° W`;
+            
+            return {
+                newLat: lat,
+                newLon: lon,
+                location: newLocation,
+                status: status,
+                speed: speed,
+                isMoving: isMoving
+            };
+        }
+
+        function updateTrackingUI() {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.style.display = 'block';
+
+            // Generate new mock coordinates based on the last position
+            const movement = generateMockMovement(initialLat, initialLon);
+            
+            // Update the global coordinates for the next update
+            initialLat = movement.newLat;
+            initialLon = movement.newLon;
+
+            // Generate other mock data based on the last digit (for consistency)
+            const lastDigit = parseInt(currentPhoneNumber.slice(-1)) % 5;
+            let mockCarrier = ['GlobalNet Wireless', 'EuroComm Mobile', 'West Coast Digital', 'France Telecom Services', 'Nippon Mobility'][lastDigit];
+            let mockRegion = ['New York, USA', 'England, UK', 'California, USA', 'Île-de-France, France', 'Tokyo Prefecture, Japan'][lastDigit];
+
+
+            const movingClass = movement.isMoving ? 'moving' : 'stationary';
+            const statusText = movement.isMoving ? 'MOVING' : 'STATIONARY';
+
+            const resultHTML = `
+                <div class="result-item">
+                    <span class="label">Number:</span>
+                    <span class="value">+${currentPhoneNumber}</span>
+                </div>
+                <div class="result-item">
+                    <span class="label">Region (Mock):</span>
+                    <span class="value">${mockRegion}</span>
+                </div>
+                <div class="result-item">
+                    <span class="label">Carrier:</span>
+                    <span class="value">${mockCarrier}</span>
+                </div>
+                <div class="result-item">
+                    <span class="label">Movement Status:</span>
+                    <span class="value">
+                        <span class="moving-indicator ${movingClass}"></span>
+                        ${statusText}
+                    </span>
+                </div>
+                <div class="result-item">
+                    <span class="label">Speed (Mock):</span>
+                    <span class="value">${movement.speed}</span>
+                </div>
+                <div class="result-item">
+                    <span class="label">Coordinates (Mock):</span>
+                    <span class="value">${movement.location}</span>
+                </div>
+                <div class="result-item">
+                    <span class="label">Last Update (Live):</span>
+                    <span class="value">${new Date().toLocaleTimeString()}</span>
+                </div>
+            `;
+
+            resultsDiv.innerHTML = '<h3>Live Tracking Details</h3>' + resultHTML;
+            
+            // Scroll to the results when tracking starts
+            if (trackingInterval) {
+                resultsDiv.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function startTracking() {
+            const numberInput = document.getElementById('phoneNumber');
+            const trackButton = document.getElementById('trackButton');
+            const errorDiv = document.getElementById('error-message');
+            currentPhoneNumber = numberInput.value.trim();
+
+            errorDiv.textContent = '';
+            
+            // 1. Basic Validation
+            if (currentPhoneNumber.length < 8 || !/^\d+$/.test(currentPhoneNumber)) {
+                errorDiv.textContent = 'Please enter a valid-looking phone number (digits only, at least 8).';
+                // Stop any previous interval if validation fails
+                if (trackingInterval) clearInterval(trackingInterval);
+                trackButton.textContent = 'Start Live Tracking';
+                trackButton.disabled = false;
+                document.getElementById('results').style.display = 'none';
+                return;
+            }
+
+            // Stop any existing tracking loop
+            if (trackingInterval) {
+                clearInterval(trackingInterval);
+            }
+            
+            // Set button and input state
+            trackButton.textContent = 'Tracking Live...';
+            trackButton.disabled = true;
+            numberInput.disabled = true;
+            
+            // 2. Initial Display and Start Interval
+            updateTrackingUI(); // Run once immediately
+            trackingInterval = setInterval(updateTrackingUI, 3000); // Update every 3 seconds (3000ms)
+        }
+    </script>
+
+</body>
+</html>
